@@ -15,7 +15,7 @@ Among eligible participants, what was the effect of program participation on the
 1. Generate a synthetic multisite administrative dataset with realistic selection into the program.
 2. Estimate propensity scores from prespecified baseline covariates.
 3. Perform 1:1 nearest-neighbor matching with a caliper.
-4. Assess standardized mean differences before and after matching.
+4. Check standardized differences after matching and ATT weighting. Stress-test limited overlap without looking at outcomes.
 5. Estimate the participant effect with site-clustered standard errors.
 6. Compare the matched estimate with adjusted-regression and ATT-weighted estimates.
 
@@ -28,6 +28,7 @@ R/
   01_generate_synthetic_data.R
   02_estimate_effects.R
   03_diagnostics.R
+  design_diagnostics.R
 analysis/
   program_evaluation.qmd
 stata/
@@ -48,13 +49,18 @@ source("scripts/restore_environment.R")
 source("R/01_generate_synthetic_data.R")
 source("R/02_estimate_effects.R")
 source("R/03_diagnostics.R")
+source("tests/test_analysis.R")
 ~~~
+
+With Quarto, `knitr` and `rmarkdown` installed, run `quarto render analysis/program_evaluation.qmd` from the repository root. CI checks this render as well as the R tests.
 
 The companion Stata workflow reads the same generated CSV but uses different matching, caliper, variance, and doubly robust estimation conventions. It is a teaching companion, **not a numerical replication** of the R results. Only R is executed in CI; Stata requires a commercial license.
 
 ## Outputs
 
 Read the [executed evaluation report](outputs/report.md) for matching flow, overlap, balance, estimates, and limitations.
+
+**Why the target matters:** Under [simulated low overlap](outputs/report.md#what-if-overlap-deteriorates), only 448 of 1,194 treated people remain matched. Weighting keeps all records, but 1,206 comparison records yield an effective sample size of just 55.7. The stress test therefore reports design diagnostics, not a program effect.
 
 ![Covariate balance before and after matching, synthetic data](assets/covariate-balance.svg)
 
@@ -63,7 +69,8 @@ Read the [executed evaluation report](outputs/report.md) for matching flow, over
 Running the project creates:
 
 - `outputs/effect_estimates.csv` with unadjusted, regression-adjusted, matched, and ATT-weighted estimates
-- `outputs/balance_table.csv` with pre/post-match standardized mean differences
+- [Primary balance](outputs/balance_table.csv) and [low-overlap balance](outputs/low_overlap_balance.csv) with unadjusted, matched and ATT-weighted standardized differences
+- [Weight diagnostics](outputs/weight_diagnostics.csv) with raw support, clipping counts, effective sample sizes and the composition of matched groups
 - `outputs/love_plot.png` for covariate balance
 - `outputs/propensity_overlap.png` for common-support assessment
 
