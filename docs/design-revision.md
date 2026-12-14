@@ -10,7 +10,7 @@ Using only treatment and baseline covariates, the fixed synthetic sample was che
 | 0.10 (selected) | 0.0622 | 918 |
 | 0.05 | 0.0398 | 898 |
 
-The least restrictive checked rule meeting the balance threshold, 0.10, is now fixed in both R scripts. Outcomes and estimated effects were not used to choose it. This is a documented diagnostic-driven revision, not a claim that 0.10 was prespecified before this audit. A future independent study should prespecify its design-review procedure before examining outcomes.
+The least restrictive checked rule meeting the balance threshold, 0.10, is now fixed in the [shared design function](../R/design_diagnostics.R). Outcomes and estimated effects were not used to choose it. This is a documented diagnostic-driven revision, not a claim that 0.10 was prespecified before this audit. A future independent study should prespecify its design-review procedure before examining outcomes.
 
 Only 70.56% of treated participants remain at 0.10. Results therefore concern the matched treated subset, not automatically all participants. SMD < 0.10 is a diagnostic convention, not proof of exchangeability. Site-clustered intervals remain approximate and do not fully propagate propensity estimation and matching uncertainty.
 

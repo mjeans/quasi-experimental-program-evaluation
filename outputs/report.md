@@ -21,7 +21,40 @@ A caliper can exclude treated observations. The matched analysis targets the ret
 
 ![Propensity overlap](../assets/propensity-overlap.svg)
 
-[Weight diagnostics](weight_diagnostics.csv). Propensity scores are clipped to 0.01–0.99 before ATT weighting; this numerical rule is not a substitute for overlap assessment.
+## Balance after weighting
+
+Signed standardized differences compare program minus comparison. All three columns use the original treated distribution for standardization. The distance row describes the fitted score, not an additional covariate.
+
+| covariate | smd_unadjusted | smd_matched | smd_weighted |
+| --- | --- | --- | --- |
+| distance | 0.623 | 0.062 | 0.020 |
+| baseline_score | -0.477 | -0.033 | -0.019 |
+| age | 0.013 | -0.025 | -0.023 |
+| female | 0.057 | -0.009 | -0.011 |
+| urban | 0.219 | 0.032 | -0.021 |
+| prior_service | 0.282 | 0.047 | 0.038 |
+| factor(region)_North | -0.079 | -0.019 | 0.008 |
+| factor(region)_South | 0.102 | 0.002 | -0.006 |
+| factor(region)_West | -0.025 | 0.016 | -0.002 |
+
+## What if overlap deteriorates?
+
+For the stress test, multiply the centered fitted log odds of participation by four, redraw participation on the same baseline records and refit the design. No outcomes are used or effects estimated for this reassignment.
+
+| scenario | group | n | matched | outside_support | clipped_low | clipped_high | effective_n | maximum_weight |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Primary | Program | 1301 | 918 | 5 | 0 | 0 | 1301.000 | 1.00 |
+| Primary | Comparison | 1099 | 918 | 8 | 0 | 0 | 755.021 | 7.52 |
+| Low overlap | Program | 1194 | 448 | 49 | 1 | 96 | 1194.000 | 1.00 |
+| Low overlap | Comparison | 1206 | 448 | 82 | 90 | 1 | 55.669 | 99.00 |
+
+Outside support means outside the intersection of the two groups' raw fitted-score ranges. The clipping counts are scores below 0.01 or above 0.99. The treated keep weight 1; comparison weights are the odds of the clipped score. Effective n is the squared sum of weights divided by the sum of squared weights.
+
+Under low overlap, matching retains 448 of 1194 treated people. Their mean baseline score is 49.1 versus 44.8 among all treated people. The matched result would concern this subset, not everyone who participated.
+
+Weighting keeps all records but the comparison group's effective sample size is only 55.7. The largest absolute weighted difference is 0.243 (age), above the 0.10 diagnostic threshold. Clipping alone does not support a full-treated effect here.
+
+[Support, clipping and baseline means](weight_diagnostics.csv) · [Stress-test balance](low_overlap_balance.csv)
 
 ## Estimates
 

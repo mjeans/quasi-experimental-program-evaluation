@@ -18,41 +18,25 @@ if (!file.exists(input_path)) {
 dir.create("outputs", showWarnings = FALSE, recursive = TRUE)
 evaluation_data <- read_csv(input_path, show_col_types = FALSE)
 
-propensity_formula <- program ~
-  baseline_score + age + female + urban + prior_service + factor(region)
-
-matched_design <- matchit(
-  formula = propensity_formula,
-  data = evaluation_data,
-  method = "nearest",
-  distance = "glm",
-  estimand = "ATT",
-  ratio = 1,
-  # Locked after an outcome-blind balance audit; see docs/design-revision.md.
-  caliper = 0.10,
-  std.caliper = TRUE,
-  replace = FALSE
-)
-
-matched_data <- match_data(matched_design)
-balance_object <- bal.tab(
-  matched_design,
-  un = TRUE,
-  binary = "std",
-  thresholds = c(m = 0.10)
-)
-
-balance_table <- balance_object$Balance |>
-  as.data.frame() |>
-  rownames_to_column("covariate") |>
-  select(any_of(c("covariate", "Type", "Diff.Un", "Diff.Adj"))) |>
-  rename(
-    variable_type = Type,
-    smd_unadjusted = Diff.Un,
-    smd_matched = Diff.Adj
-  )
-
+source("R/design_diagnostics.R")
+primary <- assess_design(evaluation_data, "Primary")
+matched_data <- match_data(primary$match, data = evaluation_data)
+balance_table <- primary$balance
+stopifnot(max(abs(balance_table$smd_matched)) < 0.10,
+          max(abs(balance_table$smd_weighted)) < 0.10)
 write_csv(balance_table, "outputs/balance_table.csv")
+
+# A design-only stress test: amplify the centered fitted log odds fourfold
+# and redraw participation. The old outcome is invalid under reassignment.
+set.seed(20261214)
+stress_data <- evaluation_data[, all.vars(propensity_formula)]
+log_odds <- qlogis(primary$raw)
+stress_data$program <- rbinom(nrow(stress_data), 1,
+                             plogis(4 * (log_odds - mean(log_odds))))
+stress <- assess_design(stress_data, "Low overlap")
+write_csv(stress$balance, "outputs/low_overlap_balance.csv")
+write_csv(bind_rows(primary$diagnostics, stress$diagnostics),
+          "outputs/weight_diagnostics.csv")
 
 matching_flow <- bind_rows(lapply(0:1, function(group) {
   before <- sum(evaluation_data$program == group)
@@ -98,23 +82,7 @@ matched_model <- lm(
   weights = weights
 )
 
-propensity_model <- glm(
-  propensity_formula,
-  data = evaluation_data,
-  family = binomial()
-)
-evaluation_data <- evaluation_data |>
-  mutate(
-    propensity_score = pmin(
-      pmax(predict(propensity_model, type = "response"), 0.01),
-      0.99
-    ),
-    att_weight = if_else(
-      program == 1,
-      1,
-      propensity_score / (1 - propensity_score)
-    )
-  )
+evaluation_data$att_weight <- primary$weights
 weighted_model <- lm(
   outcome ~ program + baseline_score + age + female + urban +
     prior_service + factor(region),
@@ -152,15 +120,5 @@ effect_estimates <- bind_rows(
   )
 
 write_csv(effect_estimates, "outputs/effect_estimates.csv")
-
-max_matched_smd <- max(abs(balance_table$smd_matched), na.rm = TRUE)
-stopifnot(is.finite(max_matched_smd), max_matched_smd < 0.10)
-
-write_csv(tibble(group = c("Program", "Comparison"),
-  effective_n = sapply(1:0, function(g) {
-    w <- evaluation_data$att_weight[evaluation_data$program == g]
-    sum(w)^2 / sum(w^2)
-  }), maximum_weight = sapply(1:0, function(g) max(evaluation_data$att_weight[evaluation_data$program == g]))),
-  "outputs/weight_diagnostics.csv")
 
 print(effect_estimates)
